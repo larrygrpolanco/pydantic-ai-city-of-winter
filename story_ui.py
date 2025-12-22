@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
-    QTextEdit, QPushButton, QLabel, QStatusBar
+    QTextEdit, QPushButton, QLabel, QStatusBar, QLineEdit
 )
 from PySide6.QtCore import Qt, Slot
 from story_agents import StoryOrchestrator, StoryThread
@@ -12,7 +12,7 @@ class StoryWindow(QMainWindow):
         self.worker_thread = None
         
         self.setWindowTitle("Fall of Magic - Storyteller")
-        self.resize(800, 600)
+        self.resize(800, 700)
         
         # Central Widget & Layout
         central_widget = QWidget()
@@ -25,6 +25,19 @@ class StoryWindow(QMainWindow):
         self.story_display.setStyleSheet("font-size: 14px; padding: 10px;")
         layout.addWidget(self.story_display)
         
+        # Director Controls
+        director_layout = QHBoxLayout()
+        self.director_input = QLineEdit()
+        self.director_input.setPlaceholderText("Enter Director Note (e.g., 'Suddenly, a storm breaks out!')")
+        self.director_input.returnPressed.connect(self.send_note)
+        
+        self.send_btn = QPushButton("Inject")
+        self.send_btn.clicked.connect(self.send_note)
+        
+        director_layout.addWidget(self.director_input)
+        director_layout.addWidget(self.send_btn)
+        layout.addLayout(director_layout)
+
         # Controls
         controls_layout = QHBoxLayout()
         
@@ -48,6 +61,7 @@ class StoryWindow(QMainWindow):
         self.orchestrator.new_message.connect(self.append_message)
         self.orchestrator.active_agent_changed.connect(self.update_status)
         self.orchestrator.finished.connect(self.story_finished)
+        self.orchestrator.memory_formed.connect(self.show_memory_alert)
 
     @Slot()
     def start_story(self):
@@ -64,6 +78,15 @@ class StoryWindow(QMainWindow):
             self.orchestrator.stop()
             self.status_bar.showMessage("Stopping after current turn...")
             # Button state will update when thread finishes
+
+    @Slot()
+    def send_note(self):
+        note = self.director_input.text().strip()
+        if note:
+            self.orchestrator.set_director_note(note)
+            self.story_display.append(f"<i style='color:grey'>Director: {note}</i><br>")
+            self.director_input.clear()
+            self.status_bar.showMessage("Director note injected into next turn.")
 
     @Slot(str, str)
     def append_message(self, agent_name, message):
@@ -87,3 +110,11 @@ class StoryWindow(QMainWindow):
         self.status_bar.showMessage("Story paused.")
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
+
+    @Slot(str, str)
+    def show_memory_alert(self, agent_name, memory_summary):
+        # In a real app, this might be a toast or a side panel. 
+        # For now, we append it to the log in a special format.
+        self.story_display.append(f"<div style='background-color:#eee; padding:5px;'><b>🧠 {agent_name} formed a memory:</b> <i>{memory_summary}</i></div><br>")
+        scrollbar = self.story_display.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())

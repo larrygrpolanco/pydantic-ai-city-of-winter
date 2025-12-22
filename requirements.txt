@@ -1,3 +1,4 @@
 pyside6
 google-generativeai
 python-dotenv
+pydantic
